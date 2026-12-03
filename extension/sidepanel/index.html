@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Claude Bridge</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="" class="brand-icon" width="22" height="22" />
+        <div class="brand-text">
+          <h1>Claude Bridge</h1>
+          <div class="status-row">
+            <span id="conn-dot" class="status-dot dot-offline" aria-hidden="true"></span>
+            <span id="conn-label" class="status-label">Connecting...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="profile-pill" class="pill-btn" type="button" title="Click to change profile tag & settings">
+          Profile A
+        </button>
+        <button id="btn-refresh" class="icon-btn" type="button" title="Refresh threads">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+        <button id="btn-settings" class="icon-btn" type="button" title="Bridge settings" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible Settings Drawer -->
+    <section id="settings-panel" class="card settings-panel hidden" aria-label="Bridge Settings">
+      <div class="section-head">
+        <h2>Bridge Settings</h2>
+        <button id="btn-close-settings" class="text-btn" type="button">Close</button>
+      </div>
+
+      <form id="settings-form" class="settings-form">
+        <label class="field">
+          <span>Bridge Token <code>(server/.env)</code></span>
+          <div class="input-with-btn">
+            <input id="input-token" type="password" placeholder="Paste BRIDGE_TOKEN here" autocomplete="off" />
+            <button id="btn-toggle-token" class="ghost-btn small-btn" type="button">Show</button>
+          </div>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Profile / Account Tag</span>
+            <input id="input-account-tag" type="text" placeholder="e.g. Profile A" maxlength="40" />
+          </label>
+
+          <label class="field field-narrow">
+            <span>Default Turns</span>
+            <input id="input-default-limit" type="number" min="1" max="200" value="12" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Local Server URL (loopback only)</span>
+          <input id="input-bridge-url" type="url" value="http://127.0.0.1:47800" />
+        </label>
+
+        <label class="field">
+          <span>Resume Composer Instruction</span>
+          <textarea id="input-resume-prompt" rows="2"></textarea>
+        </label>
+
+        <div class="settings-actions">
+          <button id="btn-save-settings" class="primary-btn" type="submit">Save &amp; Connect</button>
+        </div>
+        <p class="hint">
+          Start the local server with <code>node server/server.js</code> (or <code>start-server.bat</code>). Use the same token across Chrome/Brave profiles.
+        </p>
+      </form>
+    </section>
+
+    <!-- Error / Offline Banner -->
+    <div id="status-banner" class="banner hidden" role="status">
+      <div id="status-banner-text" class="banner-text"></div>
+      <div class="banner-actions">
+        <button id="btn-banner-settings" class="ghost-btn small-btn" type="button">Settings</button>
+        <button id="btn-banner-retry" class="ghost-btn small-btn" type="button">Retry</button>
+      </div>
+    </div>
+
+    <!-- Main Scrollable Body -->
+    <main class="main-scroll">
+      <!-- Thread List Section -->
+      <section class="card threads-section" aria-label="Local Chat Threads">
+        <div class="thread-toolbar">
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input id="search-input" type="search" placeholder="Search threads..." aria-label="Search threads" />
+          </div>
+          <button id="btn-new-thread" class="primary-btn small-btn" type="button">+ New Chat</button>
+        </div>
+
+        <ul id="thread-list" class="thread-list" role="listbox" aria-label="Saved threads"></ul>
+
+        <div id="threads-empty" class="empty-state hidden">
+          No matching local threads yet. Click <strong>+ New Chat</strong> to start recording.
+        </div>
+      </section>
+
+      <!-- Active Thread Controls & Continuity Tools -->
+      <section id="workspace-panel" class="workspace hidden" aria-label="Active Thread Workspace">
+        <!-- Thread Controls Card -->
+        <div class="card controls-card">
+          <div class="active-header">
+            <div class="active-title-wrap">
+              <span id="active-rec-indicator" class="rec-badge rec-on" title="Active recording status">
+                <span class="rec-dot"></span>
+                <span id="active-rec-text">Recording</span>
+              </span>
+              <h2 id="active-thread-title" class="active-title"></h2>
+            </div>
+            <span id="active-turn-count" class="count-pill">0 turns</span>
+          </div>
+
+          <div class="controls-bar">
+            <button id="btn-toggle-record" class="control-btn" type="button" title="Pause or resume auto-capture for this thread">
+              Pause Recording
+            </button>
+
+            <!-- Clear Chat 2-Mode Dropdown -->
+            <div class="dropdown-wrap">
+              <button id="btn-clear-menu" class="control-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                Clear Chat ▾
+              </button>
+              <div id="clear-menu" class="dropdown-menu hidden" role="menu">
+                <button id="btn-clear-archive" class="dropdown-item" type="button" role="menuitem">
+                  <strong>Archive &amp; Reset</strong>
+                  <span>Saves backup in <code>data/archives/</code>, keeps summary</span>
+                </button>
+                <button id="btn-clear-hard" class="dropdown-item danger" type="button" role="menuitem">
+                  <strong>Hard Clear</strong>
+                  <span>Empties messages immediately (no backup)</span>
+                </button>
+              </div>
+            </div>
+
+            <button id="btn-export-md" class="control-btn" type="button" title="Export entire thread as standalone .md">
+              Export .md
+            </button>
+          </div>
+
+          <!-- Inline Confirmation Strip (replaces disruptive alert/confirm dialogs) -->
+          <div id="inline-confirm" class="confirm-bar hidden">
+            <span id="inline-confirm-text"></span>
+            <div class="confirm-actions">
+              <button id="btn-confirm-cancel" class="ghost-btn small-btn" type="button">Cancel</button>
+              <button id="btn-confirm-ok" class="danger-btn small-btn" type="button">Confirm</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Context & Resume Tools Card -->
+        <div class="card resume-card">
+          <div class="section-head">
+            <div class="section-title-group">
+              <h3>Context Summary</h3>
+              <span id="summary-save-status" class="muted-tag"></span>
+            </div>
+            <button id="btn-copy-summary-prompt" class="text-btn" type="button" title="Copy a prompt to ask Claude for a concise 15-line handoff summary">
+              Copy Summarize Prompt
+            </button>
+          </div>
+
+          <textarea
+            id="summary-input"
+            class="summary-box"
+            rows="4"
+            placeholder="Paste or type a concise 10–15 line project summary here before switching accounts or clearing history..."
+          ></textarea>
+
+          <div class="handoff-options">
+            <label class="inline-option">
+              <span>Last</span>
+              <input id="handoff-limit" type="number" min="1" max="200" value="12" />
+              <span>turns</span>
+            </label>
+
+            <label class="checkbox-option" id="git-diff-label">
+              <input id="chk-git-diff" type="checkbox" />
+              <span>Include <code>git diff</code></span>
+              <span id="repo-badge" class="repo-badge hidden"></span>
+            </label>
+          </div>
+
+          <button id="btn-resume-tab" class="primary-btn resume-cta" type="button">
+            Resume in Current Tab
+          </button>
+
+          <div class="secondary-actions">
+            <button id="btn-copy-handoff" class="ghost-btn small-btn" type="button" title="Copy generated handoff markdown to clipboard">
+              Copy Handoff
+            </button>
+            <button id="btn-download-handoff" class="ghost-btn small-btn" type="button" title="Download thread-handoff.md for manual upload">
+              Download .md
+            </button>
+            <button id="btn-scrape-tab" class="ghost-btn small-btn" type="button" title="Import visible turns from the open claude.ai page">
+              Pull Page Turns
+            </button>
+          </div>
+          <p id="tab-status-note" class="tab-note"></p>
+        </div>
+
+        <!-- Recorded Turns Preview & Manual Entry Card -->
+        <div class="card turns-card">
+          <div class="section-head">
+            <h3>Recorded Turns</h3>
+            <button id="btn-toggle-manual" class="text-btn" type="button">+ Add Note / Turn</button>
+          </div>
+
+          <form id="manual-turn-form" class="manual-turn-form hidden">
+            <div class="field-row">
+              <select id="manual-role" aria-label="Role">
+                <option value="user">User</option>
+                <option value="assistant">Assistant</option>
+              </select>
+              <button class="primary-btn small-btn" type="submit">Add</button>
+            </div>
+            <textarea id="manual-content" rows="3" placeholder="Paste a message or decision note to store in this thread..."></textarea>
+          </form>
+
+          <div id="turns-list" class="turns-list"></div>
+          <div id="turns-empty" class="empty-state small hidden">
+            No turns recorded yet. Chat on <strong>claude.ai</strong> while recording is on, or click <strong>Pull Page Turns</strong>.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

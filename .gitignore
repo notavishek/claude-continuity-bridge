@@ -1,0 +1,7 @@
+# Local chat history, archives, and secrets (never commit private transcripts or tokens)
+data/
+server/.env
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
